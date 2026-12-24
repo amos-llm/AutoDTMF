@@ -1,0 +1,3 @@
+<resources>
+    <style name="Theme.AutoDTMF" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>
