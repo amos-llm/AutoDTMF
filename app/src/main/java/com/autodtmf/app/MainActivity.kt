@@ -29,6 +29,7 @@ import com.autodtmf.app.data.LogLevel
 import com.autodtmf.app.data.LogRepository
 import com.autodtmf.app.ui.AutoDtmfScreen
 import com.autodtmf.app.ui.SystemStatusUiState
+import com.autodtmf.app.util.CallNotificationHelper
 import com.autodtmf.app.util.WatchCompanionHelper
 
 class MainActivity : ComponentActivity() {
@@ -60,6 +61,18 @@ class MainActivity : ComponentActivity() {
             }
         } else {
             Toast.makeText(this, "需要蓝牙连接权限以读取已配对的蓝牙设备", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        refreshSystemStatus()
+        if (granted) {
+            CallNotificationHelper.ensureChannel(this)
+            Toast.makeText(this, "通知权限已开启", Toast.LENGTH_SHORT).show()
+        } else {
+            Toast.makeText(this, "未授予通知权限，可在系统通知设置中开启", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -104,7 +117,7 @@ class MainActivity : ComponentActivity() {
                         LogRepository.append(
                             this,
                             LogLevel.INFO,
-                            "更新规则: 前缀=[${updated.numberPrefixes}], 接通延迟=${updated.dtmfDelayMs}ms, 按键=${updated.dtmfDigits}, 挂断=${updated.autoHangup}"
+                            "更新规则: 前缀=[${updated.numberPrefixes}], 接通延迟=${updated.dtmfDelayMs}ms, 按键=${updated.dtmfDigits}, 挂断=${updated.autoHangup}, 通知=${updated.showNotification}"
                         )
                     },
                     onAssociateBondedWatch = { device ->
@@ -122,6 +135,9 @@ class MainActivity : ComponentActivity() {
                     },
                     onRequestBatteryUnrestricted = {
                         requestIgnoreBatteryOptimizations()
+                    },
+                    onRequestNotificationPermission = {
+                        requestNotificationPermission()
                     },
                     onClearLogs = {
                         LogRepository.clear(this)
@@ -141,7 +157,8 @@ class MainActivity : ComponentActivity() {
             associatedDevices = WatchCompanionHelper.getAssociatedDevices(this),
             bondedDevices = WatchCompanionHelper.getBondedBluetoothDevices(this),
             hasManageOngoingCalls = WatchCompanionHelper.hasManageOngoingCallsPermission(this),
-            ignoringBatteryOptimizations = WatchCompanionHelper.isIgnoringBatteryOptimizations(this)
+            ignoringBatteryOptimizations = WatchCompanionHelper.isIgnoringBatteryOptimizations(this),
+            hasNotificationPermission = CallNotificationHelper.hasNotificationPermission(this)
         )
     }
 
@@ -186,6 +203,30 @@ class MainActivity : ComponentActivity() {
         )
         runCatching { startActivity(intent) }.onFailure {
             startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        }
+    }
+
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val runtimeGranted = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!runtimeGranted) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                return
+            }
+        }
+        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        }
+        runCatching { startActivity(intent) }.onFailure {
+            startActivity(
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:$packageName")
+                )
+            )
         }
     }
 }

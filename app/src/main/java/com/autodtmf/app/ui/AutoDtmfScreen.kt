@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.LinkOff
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Watch
@@ -83,6 +84,7 @@ data class SystemStatusUiState(
     val bondedDevices: List<BondedDeviceInfo> = emptyList(),
     val hasManageOngoingCalls: Boolean = false,
     val ignoringBatteryOptimizations: Boolean = false,
+    val hasNotificationPermission: Boolean = true,
     val isScanningWatch: Boolean = false
 )
 
@@ -124,6 +126,7 @@ fun AutoDtmfScreen(
     onRequestBondedDevices: () -> Unit,
     onDisassociateWatch: () -> Unit,
     onRequestBatteryUnrestricted: () -> Unit,
+    onRequestNotificationPermission: () -> Unit,
     onClearLogs: () -> Unit
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -138,6 +141,7 @@ fun AutoDtmfScreen(
     var interDigitPauseText by remember { mutableStateOf(config.interDigitPauseMs.toString()) }
     var autoHangup by remember { mutableStateOf(config.autoHangup) }
     var hangupDelayText by remember { mutableStateOf(config.hangupDelayMs.toString()) }
+    var showNotification by remember { mutableStateOf(config.showNotification) }
 
     // Only sync form fields when rule values change (toggling config.enabled won't wipe unsaved edits)
     LaunchedEffect(
@@ -148,7 +152,8 @@ fun AutoDtmfScreen(
         config.toneDurationMs,
         config.interDigitPauseMs,
         config.autoHangup,
-        config.hangupDelayMs
+        config.hangupDelayMs,
+        config.showNotification
     ) {
         prefixesText = config.numberPrefixes
         answerDelayText = config.answerDelayMs.toString()
@@ -158,6 +163,7 @@ fun AutoDtmfScreen(
         interDigitPauseText = config.interDigitPauseMs.toString()
         autoHangup = config.autoHangup
         hangupDelayText = config.hangupDelayMs.toString()
+        showNotification = config.showNotification
     }
 
     val draftConfig = AutoDtmfConfig(
@@ -169,13 +175,15 @@ fun AutoDtmfScreen(
         toneDurationMs = (toneDurationText.toLongOrNull() ?: 400L).coerceIn(100L, 2000L),
         interDigitPauseMs = interDigitPauseText.toLongOrNull() ?: 1500L,
         autoHangup = autoHangup,
-        hangupDelayMs = hangupDelayText.toLongOrNull() ?: 3000L
+        hangupDelayMs = hangupDelayText.toLongOrNull() ?: 3000L,
+        showNotification = showNotification
     )
     val hasUnsavedChanges = draftConfig != config
 
     val allPermissionsReady = status.associatedDevices.isNotEmpty() &&
         status.hasManageOngoingCalls &&
-        status.ignoringBatteryOptimizations
+        status.ignoringBatteryOptimizations &&
+        (!config.showNotification || status.hasNotificationPermission)
 
     var statusExpanded by remember(allPermissionsReady) { mutableStateOf(!allPermissionsReady) }
     var advancedTimingExpanded by remember { mutableStateOf(false) }
@@ -399,6 +407,17 @@ fun AutoDtmfScreen(
                                 semanticColors = semanticColors
                             )
 
+                            StatusRow(
+                                label = "状态栏通知权限",
+                                ok = status.hasNotificationPermission || !config.showNotification,
+                                detail = when {
+                                    status.hasNotificationPermission -> "已授权，来电处理时将在状态栏实时更新进度"
+                                    !config.showNotification -> "未开启阶段通知（可选）"
+                                    else -> "未授权，授予后可在状态栏实时查看接听与发键进度"
+                                },
+                                semanticColors = semanticColors
+                            )
+
                             if (status.associatedDevices.isEmpty()) {
                                 if (status.bondedDevices.isNotEmpty()) {
                                     Text(
@@ -467,6 +486,17 @@ fun AutoDtmfScreen(
                                     Icon(Icons.Default.BatteryChargingFull, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
                                     Text("设为电池「不受限制」")
+                                }
+                            }
+
+                            if (config.showNotification && !status.hasNotificationPermission) {
+                                OutlinedButton(
+                                    onClick = onRequestNotificationPermission,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Default.Notifications, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("授予通知权限")
                                 }
                             }
                         }
@@ -582,6 +612,30 @@ fun AutoDtmfScreen(
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("状态栏阶段通知", style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                "接听、发键与挂断阶段实时更新同一条通知",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = showNotification,
+                            onCheckedChange = { checked ->
+                                showNotification = checked
+                                if (checked && !status.hasNotificationPermission) {
+                                    onRequestNotificationPermission()
+                                }
+                            }
                         )
                     }
 

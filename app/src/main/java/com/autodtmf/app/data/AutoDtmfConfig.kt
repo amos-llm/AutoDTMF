@@ -14,7 +14,8 @@ data class AutoDtmfConfig(
     val toneDurationMs: Long = 400L,
     val interDigitPauseMs: Long = 1500L,
     val autoHangup: Boolean = true,
-    val hangupDelayMs: Long = 3000L
+    val hangupDelayMs: Long = 3000L,
+    val showNotification: Boolean = true
 )
 
 object ConfigRepository {
@@ -28,6 +29,7 @@ object ConfigRepository {
     private const val KEY_INTER_DIGIT_PAUSE = "inter_digit_pause_ms"
     private const val KEY_AUTO_HANGUP = "auto_hangup"
     private const val KEY_HANGUP_DELAY = "hangup_delay_ms"
+    private const val KEY_SHOW_NOTIFICATION = "show_notification"
 
     private val _config = MutableStateFlow(AutoDtmfConfig())
     val config: StateFlow<AutoDtmfConfig> = _config.asStateFlow()
@@ -49,7 +51,8 @@ object ConfigRepository {
                 toneDurationMs = prefs.getLong(KEY_TONE_DURATION, 400L),
                 interDigitPauseMs = prefs.getLong(KEY_INTER_DIGIT_PAUSE, 1500L),
                 autoHangup = prefs.getBoolean(KEY_AUTO_HANGUP, true),
-                hangupDelayMs = prefs.getLong(KEY_HANGUP_DELAY, 3000L)
+                hangupDelayMs = prefs.getLong(KEY_HANGUP_DELAY, 3000L),
+                showNotification = prefs.getBoolean(KEY_SHOW_NOTIFICATION, true)
             )
             initialized = true
         }
@@ -73,6 +76,7 @@ object ConfigRepository {
             .putLong(KEY_INTER_DIGIT_PAUSE, newConfig.interDigitPauseMs)
             .putBoolean(KEY_AUTO_HANGUP, newConfig.autoHangup)
             .putLong(KEY_HANGUP_DELAY, newConfig.hangupDelayMs)
+            .putBoolean(KEY_SHOW_NOTIFICATION, newConfig.showNotification)
             .apply()
         _config.value = newConfig
     }
