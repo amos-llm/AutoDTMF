@@ -86,19 +86,19 @@ internal fun MasterToggleCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = containerColor)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 18.dp, vertical = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(44.dp)
                     .clip(CircleShape)
                     .background(badgeBg),
                 contentAlignment = Alignment.Center
@@ -114,23 +114,23 @@ internal fun MasterToggleCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = when {
-                        isEnabledButNotReady -> "自动应答已开启（待授权）"
-                        config.enabled -> "自动应答运行中"
+                        isEnabledButNotReady -> "待授权"
+                        config.enabled -> "自动应答已开启"
                         else -> "自动应答已暂停"
                     },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = contentColor
                 )
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(3.dp))
                 Text(
                     text = when {
-                        isEnabledButNotReady -> "请先完成下方伴侣设备关联以启用后台接管"
+                        isEnabledButNotReady -> "请先完成下方设备关联以启用后台接管"
                         config.enabled -> buildCompactRuleSubtitle(config)
-                        else -> "开启后将自动接管命中规则的来电"
+                        else -> "开启后将自动接听并按规则按键"
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = contentColor.copy(alpha = 0.82f),
+                    color = contentColor.copy(alpha = 0.78f),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -168,9 +168,13 @@ internal fun PermissionStatusCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            containerColor = if (allPermissionsReady) {
+                MaterialTheme.colorScheme.surfaceContainerLow
+            } else {
+                semanticColors.warningContainer.copy(alpha = 0.55f)
+            }
         )
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -178,7 +182,7 @@ internal fun PermissionStatusCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { expanded = !expanded }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    .padding(horizontal = 16.dp, vertical = if (allPermissionsReady && !expanded) 12.dp else 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -191,23 +195,23 @@ internal fun PermissionStatusCard(
                         imageVector = if (allPermissionsReady) Icons.Default.CheckCircle else Icons.Default.Warning,
                         contentDescription = null,
                         tint = if (allPermissionsReady) semanticColors.success else semanticColors.warning,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                     Column {
                         Text(
-                            text = if (allPermissionsReady) "系统权限与设备已就绪" else "伴侣设备与权限检查",
-                            style = MaterialTheme.typography.titleSmall,
+                            text = if (allPermissionsReady) "权限与设备已就绪" else "有 $missingCount 项权限待完成",
+                            style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold
                         )
-                        val collapsedHint = when {
-                            allPermissionsReady && !expanded -> "已关联：${status.associatedDevices.joinToString(", ")}"
-                            !allPermissionsReady && !expanded -> "还有 $missingCount 项待完成配置"
-                            else -> null
+                        val collapsedHint = if (allPermissionsReady && !expanded) {
+                            status.associatedDevices.joinToString(", ")
+                        } else {
+                            null
                         }
                         if (collapsedHint != null) {
                             Text(
                                 text = collapsedHint,
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -218,6 +222,7 @@ internal fun PermissionStatusCard(
                 Icon(
                     imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                     contentDescription = if (expanded) "收起" else "展开",
+                    modifier = Modifier.size(20.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }

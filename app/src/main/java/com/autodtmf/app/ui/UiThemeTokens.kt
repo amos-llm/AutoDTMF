@@ -52,5 +52,12 @@ internal fun formatSeconds(ms: Long): String {
 
 internal fun buildCompactRuleSubtitle(config: AutoDtmfConfig): String {
     val prefixPart = config.numberPrefixes.ifBlank { "未设置前缀" }
-    return "前缀 $prefixPart · 接通 ${formatSeconds(config.dtmfDelayMs)} 后按「${config.dtmfDigits}」"
+    val answerPart = buildString {
+        if (config.answerDelayMs == 0L) append("立即") else append("${formatSeconds(config.answerDelayMs)} ")
+        if (config.muteOnAnswer) append("静音")
+        append("接听")
+    }
+    val dtmfPart = "${formatSeconds(config.dtmfDelayMs)} 按「${config.dtmfDigits}」"
+    val hangupPart = if (config.autoHangup) " · ${formatSeconds(config.hangupDelayMs)} 挂断" else ""
+    return "$prefixPart · $answerPart · $dtmfPart$hangupPart"
 }

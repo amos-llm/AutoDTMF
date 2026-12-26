@@ -1,5 +1,6 @@
 package com.autodtmf.app.service
 
+import android.media.AudioManager
 import android.telecom.Call
 import android.telecom.InCallService
 import android.telecom.VideoProfile
@@ -34,7 +35,10 @@ class AutoDtmfInCallService : InCallService() {
         val notificationId: Int,
         var stage: CallStage = CallStage.RINGING,
         var sentDigits: String = "",
-        var ongoingNotified: Boolean = false
+        var ongoingNotified: Boolean = false,
+        var audioMutedApplied: Boolean = false,
+        var previousMicMuted: Boolean? = null,
+        var previousVoiceVolume: Int? = null
     ) {
         val displayNumber: String
             get() = rawNumber.ifBlank { "未知号码" }
@@ -90,6 +94,7 @@ class AutoDtmfInCallService : InCallService() {
                         if (!dtmfTriggered) {
                             dtmfTriggered = true
                             session.stage = CallStage.ANSWERED
+                            applyMuteIfNeeded(session)
                             LogRepository.append(
                                 this@AutoDtmfInCallService,
                                 LogLevel.INFO,
@@ -119,6 +124,7 @@ class AutoDtmfInCallService : InCallService() {
         if (call.details?.state == Call.STATE_ACTIVE) {
             dtmfTriggered = true
             session.stage = CallStage.ANSWERED
+            applyMuteIfNeeded(session)
             notifyOngoingOnce(session)
             startDtmfSequence(call, session)
             return
@@ -132,6 +138,7 @@ class AutoDtmfInCallService : InCallService() {
                 runCatching {
                     call.answer(VideoProfile.STATE_AUDIO_ONLY)
                     session.stage = CallStage.ANSWERED
+                    applyMuteIfNeeded(session)
                     LogRepository.append(
                         this@AutoDtmfInCallService,
                         LogLevel.SUCCESS,
@@ -334,17 +341,59 @@ class AutoDtmfInCallService : InCallService() {
         cleanupCall(call)
     }
 
+    private fun applyMuteIfNeeded(session: CallSession) {
+        if (!session.config.muteOnAnswer) return
+        val audioManager = getSystemService(AudioManager::class.java)
+        if (!session.audioMutedApplied) {
+            session.audioMutedApplied = true
+            @Suppress("DEPRECATION")
+            session.previousMicMuted = callAudioState?.isMuted ?: audioManager?.isMicrophoneMute ?: false
+            session.previousVoiceVolume = runCatching {
+                audioManager?.getStreamVolume(AudioManager.STREAM_VOICE_CALL)
+            }.getOrNull()
+        }
+        runCatching { setMuted(true) }
+        if (audioManager != null) {
+            runCatching {
+                val minVol = audioManager.getStreamMinVolume(AudioManager.STREAM_VOICE_CALL)
+                val currentVol = audioManager.getStreamVolume(AudioManager.STREAM_VOICE_CALL)
+                if (currentVol > minVol) {
+                    audioManager.setStreamVolume(AudioManager.STREAM_VOICE_CALL, minVol, 0)
+                }
+            }
+        }
+    }
+
+    private fun restoreAudioIfNeeded(session: CallSession) {
+        if (!session.audioMutedApplied) return
+        session.audioMutedApplied = false
+        val hasOtherMutedSession = callSessions.values.any { it !== session && it.audioMutedApplied }
+        if (hasOtherMutedSession) return
+
+        runCatching { setMuted(session.previousMicMuted ?: false) }
+        val prevVol = session.previousVoiceVolume
+        if (prevVol != null) {
+            runCatching {
+                getSystemService(AudioManager::class.java)
+                    ?.setStreamVolume(AudioManager.STREAM_VOICE_CALL, prevVol, 0)
+            }
+        }
+    }
+
     private fun cleanupCall(call: Call) {
         activeJobs.remove(call)?.cancel()
         callCallbacks.remove(call)?.let { cb ->
             runCatching { call.unregisterCallback(cb) }
         }
-        callSessions.remove(call)
+        callSessions.remove(call)?.let { restoreAudioIfNeeded(it) }
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        callSessions.values.forEach { finalizeSessionOnDisconnect(it) }
+        callSessions.values.forEach {
+            finalizeSessionOnDisconnect(it)
+            restoreAudioIfNeeded(it)
+        }
         callSessions.clear()
         activeJobs.values.forEach { it.cancel() }
         activeJobs.clear()

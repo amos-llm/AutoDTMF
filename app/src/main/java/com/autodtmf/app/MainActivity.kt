@@ -127,7 +127,7 @@ class MainActivity : ComponentActivity() {
                         LogRepository.append(
                             this,
                             LogLevel.INFO,
-                            "更新规则: 前缀=[${updated.numberPrefixes}], 接通延迟=${updated.dtmfDelayMs}ms, 按键=${updated.dtmfDigits}, 挂断=${updated.autoHangup}"
+                            "更新规则: 前缀=[${updated.numberPrefixes}], 接听延迟=${updated.answerDelayMs}ms, 静音=${updated.muteOnAnswer}, 接通延迟=${updated.dtmfDelayMs}ms, 按键=${updated.dtmfDigits}, 挂断=${updated.autoHangup}"
                         )
                     },
                     onAssociateBondedWatch = { device ->

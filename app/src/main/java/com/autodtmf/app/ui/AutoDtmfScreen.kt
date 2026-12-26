@@ -33,7 +33,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -125,6 +124,7 @@ fun AutoDtmfScreen(
             RuleFormValues(
                 prefixesText = config.numberPrefixes,
                 answerDelayText = config.answerDelayMs.toString(),
+                muteOnAnswer = config.muteOnAnswer,
                 dtmfDelayText = config.dtmfDelayMs.toString(),
                 digitsText = config.dtmfDigits,
                 toneDurationText = config.toneDurationMs.toString(),
@@ -139,6 +139,7 @@ fun AutoDtmfScreen(
         formValues = RuleFormValues(
             prefixesText = config.numberPrefixes,
             answerDelayText = config.answerDelayMs.toString(),
+            muteOnAnswer = config.muteOnAnswer,
             dtmfDelayText = config.dtmfDelayMs.toString(),
             digitsText = config.dtmfDigits,
             toneDurationText = config.toneDurationMs.toString(),
@@ -153,6 +154,7 @@ fun AutoDtmfScreen(
     LaunchedEffect(
         config.numberPrefixes,
         config.answerDelayMs,
+        config.muteOnAnswer,
         config.dtmfDelayMs,
         config.dtmfDigits,
         config.toneDurationMs,
@@ -163,6 +165,7 @@ fun AutoDtmfScreen(
         formValues = RuleFormValues(
             prefixesText = config.numberPrefixes,
             answerDelayText = config.answerDelayMs.toString(),
+            muteOnAnswer = config.muteOnAnswer,
             dtmfDelayText = config.dtmfDelayMs.toString(),
             digitsText = config.dtmfDigits,
             toneDurationText = config.toneDurationMs.toString(),
@@ -255,11 +258,11 @@ fun AutoDtmfScreen(
                 ) {
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceContainer,
-                        tonalElevation = 3.dp
+                        tonalElevation = 2.dp
                     ) {
                         Column {
                             HorizontalDivider(
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
                             )
                             Box(
                                 modifier = Modifier.fillMaxWidth(),
@@ -273,8 +276,8 @@ fun AutoDtmfScreen(
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    OutlinedButton(onClick = { resetForm() }) {
-                                        Text("重置")
+                                    TextButton(onClick = { resetForm() }) {
+                                        Text("放弃")
                                     }
                                     Button(
                                         onClick = {
@@ -354,7 +357,7 @@ fun AutoDtmfScreen(
                             .widthIn(max = 640.dp)
                             .fillMaxSize(),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         item(key = "master_toggle") {
                             MasterToggleCard(
