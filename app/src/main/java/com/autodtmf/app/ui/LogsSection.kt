@@ -35,7 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.autodtmf.app.data.CallLogEntry
 import com.autodtmf.app.data.LogLevel
@@ -112,20 +111,10 @@ internal fun LogsTabContent(
                         tint = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
                     )
                     Text(
-                        text = if (logs.isEmpty()) "暂无执行日志" else "当前筛选条件下无记录",
+                        text = if (logs.isEmpty()) "暂无日志" else "无匹配日志",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = if (logs.isEmpty()) {
-                            "来电命中规则、自动发键或被忽略时都会在此实时记录。"
-                        } else {
-                            "可切换上方级别标签查看其他日志。"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline,
-                        textAlign = TextAlign.Center
                     )
                 }
             }

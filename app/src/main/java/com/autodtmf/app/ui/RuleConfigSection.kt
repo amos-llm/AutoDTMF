@@ -59,9 +59,6 @@ internal data class RuleFormValidation(
     val toneDurationError: String?,
     val interDigitPauseError: String?,
     val hangupDelayError: String?,
-    val parsedAnswerDelay: Long?,
-    val parsedDtmfDelay: Long?,
-    val parsedHangupDelay: Long?,
     val hasAdvancedTimingError: Boolean,
     val hasFormError: Boolean,
     val hasUnsavedChanges: Boolean,
@@ -79,17 +76,17 @@ internal fun validateRuleForm(
     val parsedInterDigitPause = values.interDigitPauseText.toLongOrNull()
     val parsedHangupDelay = values.hangupDelayText.toLongOrNull()
 
-    val prefixesError = if (trimmedPrefixes.isEmpty()) "请至少填写一个号码前缀" else null
-    val answerDelayError = if (parsedAnswerDelay == null) "请输入有效数字" else null
-    val dtmfDelayError = if (parsedDtmfDelay == null) "请输入有效数字" else null
-    val digitsError = if (values.digitsText.isEmpty()) "请至少填写一个按键" else null
+    val prefixesError = if (trimmedPrefixes.isEmpty()) "必填" else null
+    val answerDelayError = if (parsedAnswerDelay == null) "无效数字" else null
+    val dtmfDelayError = if (parsedDtmfDelay == null) "无效数字" else null
+    val digitsError = if (values.digitsText.isEmpty()) "必填" else null
     val toneDurationError = if (parsedToneDuration == null || parsedToneDuration !in 100L..2000L) {
-        "范围 100~2000 ms"
+        "100~2000 ms"
     } else {
         null
     }
-    val interDigitPauseError = if (parsedInterDigitPause == null) "请输入有效数字" else null
-    val hangupDelayError = if (values.autoHangup && parsedHangupDelay == null) "请输入有效数字" else null
+    val interDigitPauseError = if (parsedInterDigitPause == null) "无效数字" else null
+    val hangupDelayError = if (values.autoHangup && parsedHangupDelay == null) "无效数字" else null
 
     val hasAdvancedTimingError = toneDurationError != null || interDigitPauseError != null
     val hasFormError = prefixesError != null ||
@@ -130,9 +127,6 @@ internal fun validateRuleForm(
         toneDurationError = toneDurationError,
         interDigitPauseError = interDigitPauseError,
         hangupDelayError = hangupDelayError,
-        parsedAnswerDelay = parsedAnswerDelay,
-        parsedDtmfDelay = parsedDtmfDelay,
-        parsedHangupDelay = parsedHangupDelay,
         hasAdvancedTimingError = hasAdvancedTimingError,
         hasFormError = hasFormError,
         hasUnsavedChanges = hasUnsavedChanges,
@@ -184,8 +178,8 @@ internal fun RuleConfigCard(
                     OutlinedTextField(
                         value = values.prefixesText,
                         onValueChange = { onValuesChange(values.copy(prefixesText = it)) },
-                        label = { Text("来电号码前缀") },
-                        placeholder = { Text("如 0213834，多个用逗号分隔") },
+                        label = { Text("号码前缀") },
+                        placeholder = { Text("多个用逗号分隔") },
                         isError = validation.prefixesError != null,
                         supportingText = validation.prefixesError?.let { err -> { Text(err) } },
                         shape = fieldShape,
@@ -207,7 +201,7 @@ internal fun RuleConfigCard(
                             onValuesChange(values.copy(digitsText = filtered))
                         },
                         label = { Text("自动按键") },
-                        placeholder = { Text("支持 0-9、*、#，如 1") },
+                        placeholder = { Text("0-9, *, #") },
                         isError = validation.digitsError != null,
                         supportingText = validation.digitsError?.let { err -> { Text(err) } },
                         shape = fieldShape,
@@ -237,7 +231,6 @@ internal fun RuleConfigCard(
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
                     SettingSwitchRow(
                         title = "静音接听",
-                        subtitle = "接听时静音麦克风并压低音量，结束后恢复",
                         checked = values.muteOnAnswer,
                         onCheckedChange = { onValuesChange(values.copy(muteOnAnswer = it)) }
                     )
@@ -246,7 +239,6 @@ internal fun RuleConfigCard(
 
                     SettingSwitchRow(
                         title = "按键后自动挂断",
-                        subtitle = "完成按键并等待设定时间后自动挂断",
                         checked = values.autoHangup,
                         onCheckedChange = { onValuesChange(values.copy(autoHangup = it)) }
                     )
@@ -282,14 +274,7 @@ internal fun RuleConfigCard(
                                 label = { Text("接听延迟") },
                                 suffix = { Text("ms") },
                                 isError = validation.answerDelayError != null,
-                                supportingText = {
-                                    Text(
-                                        validation.answerDelayError
-                                            ?: validation.parsedAnswerDelay?.let {
-                                                if (it == 0L) "立即接听" else "= ${formatSeconds(it)}"
-                                            }.orEmpty()
-                                    )
-                                },
+                                supportingText = validation.answerDelayError?.let { err -> { Text(err) } },
                                 shape = fieldShape,
                                 colors = fieldColors,
                                 keyboardOptions = KeyboardOptions(
@@ -311,12 +296,7 @@ internal fun RuleConfigCard(
                                 label = { Text("按键延迟") },
                                 suffix = { Text("ms") },
                                 isError = validation.dtmfDelayError != null,
-                                supportingText = {
-                                    Text(
-                                        validation.dtmfDelayError
-                                            ?: validation.parsedDtmfDelay?.let { "= ${formatSeconds(it)}" }.orEmpty()
-                                    )
-                                },
+                                supportingText = validation.dtmfDelayError?.let { err -> { Text(err) } },
                                 shape = fieldShape,
                                 colors = fieldColors,
                                 keyboardOptions = KeyboardOptions(
@@ -341,12 +321,7 @@ internal fun RuleConfigCard(
                                 label = { Text("挂断延迟") },
                                 suffix = { Text("ms") },
                                 isError = validation.hangupDelayError != null,
-                                supportingText = {
-                                    Text(
-                                        validation.hangupDelayError
-                                            ?: validation.parsedHangupDelay?.let { "= ${formatSeconds(it)}" }.orEmpty()
-                                    )
-                                },
+                                supportingText = validation.hangupDelayError?.let { err -> { Text(err) } },
                                 shape = fieldShape,
                                 colors = fieldColors,
                                 keyboardOptions = KeyboardOptions(
@@ -392,7 +367,7 @@ internal fun RuleConfigCard(
                                     text = if (validation.hasAdvancedTimingError) {
                                         "参数有误"
                                     } else {
-                                        "时长 ${validation.draftConfig.toneDurationMs}ms · 间隔 ${validation.draftConfig.interDigitPauseMs}ms"
+                                        "${validation.draftConfig.toneDurationMs}ms / ${validation.draftConfig.interDigitPauseMs}ms"
                                     },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (validation.hasAdvancedTimingError) {
@@ -426,7 +401,7 @@ internal fun RuleConfigCard(
                                 label = { Text("按键时长") },
                                 suffix = { Text("ms") },
                                 isError = validation.toneDurationError != null,
-                                supportingText = { Text(validation.toneDurationError ?: "建议 300~500") },
+                                supportingText = validation.toneDurationError?.let { err -> { Text(err) } },
                                 shape = fieldShape,
                                 colors = fieldColors,
                                 keyboardOptions = KeyboardOptions(
@@ -447,7 +422,7 @@ internal fun RuleConfigCard(
                                 label = { Text("多键间隔") },
                                 suffix = { Text("ms") },
                                 isError = validation.interDigitPauseError != null,
-                                supportingText = { Text(validation.interDigitPauseError ?: "多键时生效") },
+                                supportingText = validation.interDigitPauseError?.let { err -> { Text(err) } },
                                 shape = fieldShape,
                                 colors = fieldColors,
                                 keyboardOptions = KeyboardOptions(
@@ -515,7 +490,6 @@ private fun SectionHeader(
 @Composable
 private fun SettingSwitchRow(
     title: String,
-    subtitle: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
@@ -523,22 +497,16 @@ private fun SettingSwitchRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onCheckedChange(!checked) }
-            .padding(vertical = 10.dp),
+            .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.weight(1f)
+        )
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange

@@ -73,8 +73,8 @@ data class SystemStatusUiState(
 )
 
 private enum class AutoDtmfTab(val label: String) {
-    CONFIG("规则配置"),
-    LOGS("执行日志")
+    CONFIG("配置"),
+    LOGS("日志")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -180,8 +180,8 @@ fun AutoDtmfScreen(
     if (showDisassociateDialog) {
         AlertDialog(
             onDismissRequest = { showDisassociateDialog = false },
-            title = { Text("解除伴侣设备关联？") },
-            text = { Text("解除后将失去后台通话控制权限，自动接听与发键会停止生效，需要重新配对关联才能恢复。") },
+            title = { Text("解除设备关联？") },
+            text = { Text("解除后自动应答将失效。") },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -189,7 +189,7 @@ fun AutoDtmfScreen(
                         onDisassociateWatch()
                     }
                 ) {
-                    Text("确认解除", color = MaterialTheme.colorScheme.error)
+                    Text("解除", color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
@@ -203,8 +203,8 @@ fun AutoDtmfScreen(
     if (showClearLogsDialog) {
         AlertDialog(
             onDismissRequest = { showClearLogsDialog = false },
-            title = { Text("清空执行日志？") },
-            text = { Text("将清除全部 ${logs.size} 条历史记录，操作不可恢复。") },
+            title = { Text("清空日志？") },
+            text = { Text("共 ${logs.size} 条记录") },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -212,7 +212,7 @@ fun AutoDtmfScreen(
                         onClearLogs()
                     }
                 ) {
-                    Text("确认清空", color = MaterialTheme.colorScheme.error)
+                    Text("清空", color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
@@ -231,7 +231,7 @@ fun AutoDtmfScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = if (selectedTab == AutoDtmfTab.CONFIG) "AutoDTMF" else "执行日志",
+                        text = if (selectedTab == AutoDtmfTab.CONFIG) "AutoDTMF" else "日志",
                         fontWeight = FontWeight.Bold
                     )
                 },
@@ -285,13 +285,13 @@ fun AutoDtmfScreen(
                                             onSaveConfig(validation.draftConfig)
                                             coroutineScope.launch {
                                                 snackbarHostState.currentSnackbarData?.dismiss()
-                                                snackbarHostState.showSnackbar("规则已保存")
+                                                snackbarHostState.showSnackbar("已保存")
                                             }
                                         },
                                         enabled = !validation.hasFormError,
                                         modifier = Modifier.weight(1f)
                                     ) {
-                                        Text(if (validation.hasFormError) "请先修正输入项" else "保存规则")
+                                        Text(if (validation.hasFormError) "输入有误" else "保存")
                                     }
                                 }
                             }
