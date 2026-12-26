@@ -94,6 +94,7 @@ class MainActivity : ComponentActivity() {
             val darkTheme = isSystemInDarkTheme()
             val config by ConfigRepository.config.collectAsState()
             val logs by LogRepository.logs.collectAsState()
+            val unreadLogCount by LogRepository.unreadCount.collectAsState()
             val status by statusState
 
             val colorScheme = when {
@@ -111,6 +112,7 @@ class MainActivity : ComponentActivity() {
                     config = config,
                     status = status,
                     logs = logs,
+                    unreadLogCount = unreadLogCount,
                     snackbarMessages = snackbarChannel.receiveAsFlow(),
                     onToggleEnabled = { enabled ->
                         ConfigRepository.save(this, config.copy(enabled = enabled))
@@ -150,6 +152,9 @@ class MainActivity : ComponentActivity() {
                     },
                     onRequestNotificationPermission = {
                         requestNotificationPermission()
+                    },
+                    onMarkLogsRead = {
+                        LogRepository.markAllRead(this)
                     },
                     onClearLogs = {
                         LogRepository.clear(this)

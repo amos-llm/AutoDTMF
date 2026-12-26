@@ -84,6 +84,7 @@ fun AutoDtmfScreen(
     config: AutoDtmfConfig,
     status: SystemStatusUiState,
     logs: List<CallLogEntry>,
+    unreadLogCount: Int = 0,
     snackbarMessages: Flow<String> = emptyFlow(),
     onToggleEnabled: (Boolean) -> Unit,
     onSaveConfig: (AutoDtmfConfig) -> Unit,
@@ -93,6 +94,7 @@ fun AutoDtmfScreen(
     onDisassociateWatch: () -> Unit,
     onRequestBatteryUnrestricted: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
+    onMarkLogsRead: () -> Unit = {},
     onClearLogs: () -> Unit
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -109,6 +111,12 @@ fun AutoDtmfScreen(
         snackbarMessages.collect { message ->
             snackbarHostState.currentSnackbarData?.dismiss()
             snackbarHostState.showSnackbar(message)
+        }
+    }
+
+    LaunchedEffect(selectedTab, unreadLogCount) {
+        if (selectedTab == AutoDtmfTab.LOGS && unreadLogCount > 0) {
+            onMarkLogsRead()
         }
     }
 
@@ -310,13 +318,16 @@ fun AutoDtmfScreen(
                         onClick = {
                             focusManager.clearFocus()
                             selectedTab = AutoDtmfTab.LOGS
+                            if (unreadLogCount > 0) {
+                                onMarkLogsRead()
+                            }
                         },
                         icon = {
                             BadgedBox(
                                 badge = {
-                                    if (logs.isNotEmpty()) {
+                                    if (selectedTab != AutoDtmfTab.LOGS && unreadLogCount > 0) {
                                         Badge {
-                                            Text(if (logs.size > 99) "99+" else logs.size.toString())
+                                            Text(if (unreadLogCount > 99) "99+" else unreadLogCount.toString())
                                         }
                                     }
                                 }

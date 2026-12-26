@@ -33,7 +33,8 @@ class AutoDtmfInCallService : InCallService() {
         val config: AutoDtmfConfig,
         val notificationId: Int,
         var stage: CallStage = CallStage.RINGING,
-        var sentDigits: String = ""
+        var sentDigits: String = "",
+        var ongoingNotified: Boolean = false
     ) {
         val displayNumber: String
             get() = rawNumber.ifBlank { "未知号码" }
@@ -94,17 +95,7 @@ class AutoDtmfInCallService : InCallService() {
                                 LogLevel.INFO,
                                 "通话已接通 ($rawNumber)，等待 ${config.dtmfDelayMs}ms 后发送按键"
                             )
-                            val waitText = if (config.dtmfDelayMs > 0) {
-                                "${CallNotificationHelper.formatDelay(config.dtmfDelayMs)} 后发送按键「${config.dtmfDigits}」"
-                            } else {
-                                "准备发送按键「${config.dtmfDigits}」"
-                            }
-                            notifyStage(
-                                session = session,
-                                title = "AutoDTMF · 等待发送按键",
-                                content = "已接通 ${session.displayNumber}，$waitText",
-                                ongoing = true
-                            )
+                            notifyOngoingOnce(session)
                             startDtmfSequence(call, session)
                         }
                     }
@@ -128,12 +119,7 @@ class AutoDtmfInCallService : InCallService() {
         if (call.details?.state == Call.STATE_ACTIVE) {
             dtmfTriggered = true
             session.stage = CallStage.ANSWERED
-            notifyStage(
-                session = session,
-                title = "AutoDTMF · 等待发送按键",
-                content = "已接通 ${session.displayNumber}，准备发送按键「${config.dtmfDigits}」",
-                ongoing = true
-            )
+            notifyOngoingOnce(session)
             startDtmfSequence(call, session)
             return
         }
@@ -151,12 +137,7 @@ class AutoDtmfInCallService : InCallService() {
                         LogLevel.SUCCESS,
                         "已调用自动接听 ($rawNumber)"
                     )
-                    notifyStage(
-                        session = session,
-                        title = "AutoDTMF · 已自动接听",
-                        content = "已接听 ${session.displayNumber}，等待接通后发送按键「${config.dtmfDigits}」",
-                        ongoing = true
-                    )
+                    notifyOngoingOnce(session)
                 }.onFailure { err ->
                     session.stage = CallStage.FAILED
                     LogRepository.append(
@@ -164,12 +145,7 @@ class AutoDtmfInCallService : InCallService() {
                         LogLevel.ERROR,
                         "自动接听失败: ${err.message}"
                     )
-                    notifyStage(
-                        session = session,
-                        title = "AutoDTMF · 自动接听失败",
-                        content = "${session.displayNumber} · ${err.message ?: "未知错误"}",
-                        ongoing = false
-                    )
+                    notifyFailure(session, "接听失败")
                 }
             }
         }
@@ -192,12 +168,7 @@ class AutoDtmfInCallService : InCallService() {
                     LogLevel.WARN,
                     "发键前通话已非接通状态 ($rawNumber)，中止发键"
                 )
-                notifyStage(
-                    session = session,
-                    title = "AutoDTMF · 处理已中止",
-                    content = "${session.displayNumber} · 发键前通话已结束",
-                    ongoing = false
-                )
+                notifyFailure(session, "通话提前结束")
                 return@launch
             }
 
@@ -212,22 +183,11 @@ class AutoDtmfInCallService : InCallService() {
                     LogLevel.WARN,
                     "未配置有效 DTMF 按键，跳过发键"
                 )
-                notifyStage(
-                    session = session,
-                    title = "AutoDTMF · 跳过发键",
-                    content = "${session.displayNumber} · 未配置有效 DTMF 按键",
-                    ongoing = false
-                )
+                notifyFailure(session, "未配置按键")
                 return@launch
             }
 
             session.stage = CallStage.SENDING_DTMF
-            notifyStage(
-                session = session,
-                title = "AutoDTMF · 正在发送按键",
-                content = "正在向 ${session.displayNumber} 发送按键「$validDigits」…",
-                ongoing = true
-            )
 
             val sentBuilder = StringBuilder()
             for ((index, digit) in validDigits.withIndex()) {
@@ -260,32 +220,17 @@ class AutoDtmfInCallService : InCallService() {
 
             if (session.sentDigits.isEmpty()) {
                 session.stage = CallStage.FAILED
-                notifyStage(
-                    session = session,
-                    title = "AutoDTMF · 发送按键失败",
-                    content = "${session.displayNumber} · 按键「$validDigits」发送失败",
-                    ongoing = false
-                )
+                notifyFailure(session, "按键失败")
                 return@launch
             }
 
             if (call.details?.state != Call.STATE_ACTIVE) {
                 if (session.sentDigits.length == validDigits.length) {
                     session.stage = CallStage.COMPLETED
-                    notifyStage(
-                        session = session,
-                        title = "AutoDTMF · 已自动处理",
-                        content = "${session.displayNumber} · 已发送按键「${session.sentDigits}」，通话已结束",
-                        ongoing = false
-                    )
+                    notifySuccess(session)
                 } else {
                     session.stage = CallStage.FAILED
-                    notifyStage(
-                        session = session,
-                        title = "AutoDTMF · 处理已中止",
-                        content = "${session.displayNumber} · 已发送「${session.sentDigits}」，通话提前结束",
-                        ongoing = false
-                    )
+                    notifyFailure(session, "通话提前结束")
                 }
                 return@launch
             }
@@ -293,18 +238,6 @@ class AutoDtmfInCallService : InCallService() {
             session.stage = CallStage.DTMF_DONE
 
             if (config.autoHangup) {
-                val hangupWaitText = if (config.hangupDelayMs > 0) {
-                    "${CallNotificationHelper.formatDelay(config.hangupDelayMs)} 后自动挂断"
-                } else {
-                    "即将自动挂断"
-                }
-                notifyStage(
-                    session = session,
-                    title = "AutoDTMF · 按键已发送",
-                    content = "已向 ${session.displayNumber} 发送「${session.sentDigits}」，$hangupWaitText",
-                    ongoing = true
-                )
-
                 if (config.hangupDelayMs > 0) {
                     delay(config.hangupDelayMs)
                 }
@@ -317,12 +250,7 @@ class AutoDtmfInCallService : InCallService() {
                             LogLevel.INFO,
                             "已自动挂断 ($rawNumber)"
                         )
-                        notifyStage(
-                            session = session,
-                            title = "AutoDTMF · 已自动处理",
-                            content = "${session.displayNumber} · 已发送按键「${session.sentDigits}」并自动挂断",
-                            ongoing = false
-                        )
+                        notifySuccess(session)
                     }.onFailure { err ->
                         session.stage = CallStage.FAILED
                         LogRepository.append(
@@ -330,22 +258,12 @@ class AutoDtmfInCallService : InCallService() {
                             LogLevel.ERROR,
                             "自动挂断失败: ${err.message}"
                         )
-                        notifyStage(
-                            session = session,
-                            title = "AutoDTMF · 自动挂断失败",
-                            content = "${session.displayNumber} · 已发送按键「${session.sentDigits}」，挂断失败: ${err.message}",
-                            ongoing = false
-                        )
+                        notifyFailure(session, "挂断失败")
                     }
                 }
             } else {
                 session.stage = CallStage.COMPLETED
-                notifyStage(
-                    session = session,
-                    title = "AutoDTMF · 按键已发送",
-                    content = "${session.displayNumber} · 已发送按键「${session.sentDigits}」（保持通话）",
-                    ongoing = false
-                )
+                notifySuccess(session)
             }
         }
     }
@@ -354,31 +272,45 @@ class AutoDtmfInCallService : InCallService() {
         when (session.stage) {
             CallStage.DTMF_DONE -> {
                 session.stage = CallStage.COMPLETED
-                notifyStage(
-                    session = session,
-                    title = "AutoDTMF · 已自动处理",
-                    content = "${session.displayNumber} · 已发送按键「${session.sentDigits}」，通话已结束",
-                    ongoing = false
-                )
+                notifySuccess(session)
             }
 
             CallStage.ANSWERED, CallStage.SENDING_DTMF -> {
                 session.stage = CallStage.FAILED
-                val partial = if (session.sentDigits.isNotEmpty()) {
-                    "已发送「${session.sentDigits}」，"
-                } else {
-                    ""
-                }
-                notifyStage(
-                    session = session,
-                    title = "AutoDTMF · 处理已中止",
-                    content = "${session.displayNumber} · ${partial}发键完成前通话已结束",
-                    ongoing = false
-                )
+                notifyFailure(session, "通话提前结束")
             }
 
             CallStage.RINGING, CallStage.COMPLETED, CallStage.FAILED -> Unit
         }
+    }
+
+    private fun notifyOngoingOnce(session: CallSession) {
+        if (session.ongoingNotified) return
+        session.ongoingNotified = true
+        notifyStage(
+            session = session,
+            title = "正在自动应答",
+            content = session.displayNumber,
+            ongoing = true
+        )
+    }
+
+    private fun notifySuccess(session: CallSession) {
+        notifyStage(
+            session = session,
+            title = "已自动应答",
+            content = "${session.displayNumber} · 已按 ${session.sentDigits}",
+            ongoing = false
+        )
+    }
+
+    private fun notifyFailure(session: CallSession, reason: String) {
+        notifyStage(
+            session = session,
+            title = "自动应答失败",
+            content = "${session.displayNumber} · $reason",
+            ongoing = false
+        )
     }
 
     private fun notifyStage(

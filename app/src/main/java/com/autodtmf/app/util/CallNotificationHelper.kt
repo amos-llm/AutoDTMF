@@ -13,14 +13,13 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.autodtmf.app.MainActivity
 import com.autodtmf.app.R
-import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 
 object CallNotificationHelper {
 
     private const val CHANNEL_ID = "autodtmf_call_stage"
-    private const val CHANNEL_NAME = "自动应答阶段通知"
-    private const val CHANNEL_DESC = "显示自动接听、发送 DTMF 按键与挂断的实时处理进度"
+    private const val CHANNEL_NAME = "自动应答通知"
+    private const val CHANNEL_DESC = "显示自动应答状态与结果"
 
     private val notificationIdCounter = AtomicInteger(1000)
 
@@ -81,7 +80,6 @@ object CallNotificationHelper {
                 .setSmallIcon(R.drawable.ic_notification_call)
                 .setContentTitle(title)
                 .setContentText(content)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(content))
                 .setContentIntent(contentIntent)
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -92,14 +90,6 @@ object CallNotificationHelper {
                 .build()
 
             NotificationManagerCompat.from(context).notify(notificationId, notification)
-        }
-    }
-
-    fun formatDelay(ms: Long): String {
-        return if (ms % 1000L == 0L) {
-            "${ms / 1000L}s"
-        } else {
-            String.format(Locale.getDefault(), "%.1fs", ms / 1000.0)
         }
     }
 }
