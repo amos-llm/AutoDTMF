@@ -8,7 +8,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -31,11 +30,18 @@ import com.autodtmf.app.ui.AutoDtmfScreen
 import com.autodtmf.app.ui.SystemStatusUiState
 import com.autodtmf.app.util.CallNotificationHelper
 import com.autodtmf.app.util.WatchCompanionHelper
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
 
 class MainActivity : ComponentActivity() {
 
     private val statusState = mutableStateOf(SystemStatusUiState())
+    private val snackbarChannel = Channel<String>(Channel.BUFFERED)
     private var pendingWatchMac: String? = null
+
+    private fun showMessage(message: String) {
+        snackbarChannel.trySend(message)
+    }
 
     private val companionLauncher = registerForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
@@ -43,9 +49,10 @@ class MainActivity : ComponentActivity() {
         statusState.value = statusState.value.copy(isScanningWatch = false)
         if (result.resultCode == RESULT_OK) {
             LogRepository.append(this, LogLevel.SUCCESS, "伴侣设备关联成功")
-            Toast.makeText(this, "设备关联成功", Toast.LENGTH_SHORT).show()
+            showMessage("设备关联成功")
         } else {
             LogRepository.append(this, LogLevel.WARN, "设备关联已取消或未完成")
+            showMessage("设备关联已取消或未完成")
         }
         refreshSystemStatus()
     }
@@ -60,7 +67,7 @@ class MainActivity : ComponentActivity() {
                 startWatchAssociation(mac)
             }
         } else {
-            Toast.makeText(this, "需要蓝牙连接权限以读取已配对的蓝牙设备", Toast.LENGTH_LONG).show()
+            showMessage("需要蓝牙连接权限以读取已配对的蓝牙设备")
         }
     }
 
@@ -70,9 +77,9 @@ class MainActivity : ComponentActivity() {
         refreshSystemStatus()
         if (granted) {
             CallNotificationHelper.ensureChannel(this)
-            Toast.makeText(this, "通知权限已开启", Toast.LENGTH_SHORT).show()
+            showMessage("通知权限已开启")
         } else {
-            Toast.makeText(this, "未授予通知权限，可在系统通知设置中开启", Toast.LENGTH_LONG).show()
+            showMessage("未授予通知权限，可在系统通知设置中开启")
         }
     }
 
@@ -104,6 +111,7 @@ class MainActivity : ComponentActivity() {
                     config = config,
                     status = status,
                     logs = logs,
+                    snackbarMessages = snackbarChannel.receiveAsFlow(),
                     onToggleEnabled = { enabled ->
                         ConfigRepository.save(this, config.copy(enabled = enabled))
                         LogRepository.append(
@@ -117,7 +125,7 @@ class MainActivity : ComponentActivity() {
                         LogRepository.append(
                             this,
                             LogLevel.INFO,
-                            "更新规则: 前缀=[${updated.numberPrefixes}], 接通延迟=${updated.dtmfDelayMs}ms, 按键=${updated.dtmfDigits}, 挂断=${updated.autoHangup}, 通知=${updated.showNotification}"
+                            "更新规则: 前缀=[${updated.numberPrefixes}], 接通延迟=${updated.dtmfDelayMs}ms, 按键=${updated.dtmfDigits}, 挂断=${updated.autoHangup}"
                         )
                     },
                     onAssociateBondedWatch = { device ->
@@ -128,9 +136,13 @@ class MainActivity : ComponentActivity() {
                         pendingWatchMac = null
                         bluetoothPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
                     },
+                    onOpenBluetoothSettings = {
+                        openBluetoothSettings()
+                    },
                     onDisassociateWatch = {
                         WatchCompanionHelper.disassociateAll(this)
                         LogRepository.append(this, LogLevel.WARN, "已解除伴侣设备关联")
+                        showMessage("已解除伴侣设备关联")
                         refreshSystemStatus()
                     },
                     onRequestBatteryUnrestricted = {
@@ -156,10 +168,19 @@ class MainActivity : ComponentActivity() {
         statusState.value = statusState.value.copy(
             associatedDevices = WatchCompanionHelper.getAssociatedDevices(this),
             bondedDevices = WatchCompanionHelper.getBondedBluetoothDevices(this),
+            hasBluetoothPermission = WatchCompanionHelper.hasBluetoothConnectPermission(this),
             hasManageOngoingCalls = WatchCompanionHelper.hasManageOngoingCallsPermission(this),
             ignoringBatteryOptimizations = WatchCompanionHelper.isIgnoringBatteryOptimizations(this),
             hasNotificationPermission = CallNotificationHelper.hasNotificationPermission(this)
         )
+    }
+
+    private fun openBluetoothSettings() {
+        runCatching {
+            startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+        }.onFailure {
+            showMessage("无法打开系统蓝牙设置")
+        }
     }
 
     private fun ensureBluetoothAndAssociate(macAddress: String) {
@@ -189,7 +210,7 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread {
                     statusState.value = statusState.value.copy(isScanningWatch = false)
                     LogRepository.append(this, LogLevel.ERROR, "关联设备失败: $message")
-                    Toast.makeText(this, "关联失败: $message", Toast.LENGTH_LONG).show()
+                    showMessage("关联失败: $message")
                 }
             }
         )

@@ -387,7 +387,6 @@ class AutoDtmfInCallService : InCallService() {
         content: String,
         ongoing: Boolean
     ) {
-        if (!session.config.showNotification) return
         CallNotificationHelper.updateStage(
             context = this,
             notificationId = session.notificationId,

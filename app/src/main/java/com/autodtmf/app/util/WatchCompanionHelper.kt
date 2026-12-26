@@ -45,13 +45,16 @@ object WatchCompanionHelper {
         }
     }
 
-    @SuppressLint("MissingPermission")
-    fun getBondedBluetoothDevices(context: Context): List<BondedDeviceInfo> {
-        val granted = ContextCompat.checkSelfPermission(
+    fun hasBluetoothConnectPermission(context: Context): Boolean {
+        return ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.BLUETOOTH_CONNECT
         ) == PackageManager.PERMISSION_GRANTED
-        if (!granted) return emptyList()
+    }
+
+    @SuppressLint("MissingPermission")
+    fun getBondedBluetoothDevices(context: Context): List<BondedDeviceInfo> {
+        if (!hasBluetoothConnectPermission(context)) return emptyList()
 
         val btManager = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
             ?: return emptyList()
